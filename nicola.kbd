@@ -1,0 +1,291 @@
+;; NICOLA-J on a JIS keyboard with a Romaji IME.
+;; Space is left thumb and Henkan is right thumb. Both pass through on their own.
+;; JIS keycaps: lbrc = @, rbrc = [, scln = ;, apo = :, bksl = ].
+(defcfg
+  process-unmapped-keys yes
+  concurrent-tap-hold yes
+  delegate-to-first-layer yes
+)
+
+(defvar thumb-timeout 60)
+
+(defsrc
+  1 2 3 4 5 6 7 8 9 0
+  q w e r t y u i o p lbrc rbrc
+  a s d f g h j k l scln apo bksl
+  z x c v b n m , . /
+  lsft rsft spc henkan
+  caps f14 muhenkan lctl rctl tab mmid
+)
+
+(defalias
+  left-shift  (multi lsft (layer-while-held nicola-shift))
+  right-shift (multi rsft (layer-while-held nicola-shift))
+  f14-nav     (multi f14 (layer-while-held f14-navigation))
+  left-ctrl   (multi lctl (layer-while-held ctrl-shortcuts))
+  right-ctrl  (multi rctl (layer-while-held ctrl-shortcuts))
+  edit-config (push-msg edit-kanata-config)
+)
+(platform (win winiov2 wintercept linux)
+  (defalias
+    task-view (macro M-tab)
+    toggle-ime (macro A-grv)
+    line-start home
+    line-end end
+    cut-line (macro S-end 10 C-c 10 del)
+    paste C-v
+    copy C-c
+    new-tab C-t
+    italic C-i
+    location C-l
+  )
+)
+(platform (macos)
+  (defalias
+    task-view (macro C-up)
+    toggle-ime (switch ((base-layer nicola)) (macro eisu) break () (macro kana) break)
+    line-start M-left
+    line-end M-rght
+    cut-line (macro M-S-rght 10 M-c 10 bspc)
+    paste M-v
+    copy M-c
+    new-tab M-t
+    italic M-i
+    location M-l
+  )
+)
+
+;; Command shortcuts use physical letters even while typing Japanese.
+(platform (macos)
+  (deftemplate mac-keys ()
+    lmet (multi lmet (layer-while-held ctrl-shortcuts))
+    rmet (multi rmet (layer-while-held ctrl-shortcuts))
+    eisu @left-ctrl
+  )
+)
+(platform (win winiov2 wintercept linux)
+  (deftemplate mac-keys ())
+)
+
+;; Shared remaps also apply through the transparent keys on the NICOLA layer.
+(deflayermap (jis)
+  caps     @f14-nav
+  f14      @f14-nav
+  muhenkan @left-ctrl
+  lctl     @left-ctrl
+  rctl     @right-ctrl
+  mmid     @task-view
+  (t! mac-keys)
+)
+
+(deflayermap (nicola)
+  ;; Q row
+  q     .
+  w     (macro k a)
+  e     (macro t a)
+  r     (macro k o)
+  t     (macro s a)
+  y     (macro r a)
+  u     (macro t i)
+  i     (macro k u)
+  o     (macro t u)
+  p     (unicode 、)
+  lbrc  ,
+  rbrc  (unicode ゛)
+
+  ;; Home row
+  a     (macro u)
+  s     (macro s i)
+  d     (macro t e)
+  f     (macro k e)
+  g     (macro s e)
+  h     (macro h a)
+  j     (macro t o)
+  k     (macro k i)
+  l     (macro i)
+  scln  (macro n n)
+  apo   bspc
+  bksl  esc
+
+  ;; Bottom row
+  z     (unicode ．)
+  x     (macro h i)
+  c     (macro s u)
+  v     (macro h u)
+  b     (macro h e)
+  n     (macro m e)
+  m     (macro s o)
+  ,     (macro n e)
+  .     (macro h o)
+
+  lsft  @left-shift
+  rsft  @right-shift
+  spc   spc
+  henkan henkan
+)
+
+;; Physical Shift keeps JIS shifted symbols available and adds NICOLA handakuten.
+(deflayermap (nicola-shift)
+  lsft @left-shift
+  rsft @right-shift
+  h    (macro (unshift p) 5 (unshift a))
+  x    (macro (unshift p) 5 (unshift i))
+  v    (macro (unshift p) 5 (unshift u))
+  b    (macro (unshift p) 5 (unshift e))
+  .    (macro (unshift p) 5 (unshift o))
+  apo  (unshift bspc)
+  bksl (unshift esc)
+  /    (unicode ？)
+  caps     @f14-nav
+  f14      @f14-nav
+  muhenkan @left-ctrl
+  lctl     @left-ctrl
+  rctl     @right-ctrl
+  mmid     @task-view
+  (t! mac-keys)
+  _    use-defsrc
+)
+
+;; Bypass NICOLA letter macros while Control is held.
+(deflayermap (ctrl-shortcuts)
+  caps     @f14-nav
+  f14      @f14-nav
+  muhenkan @left-ctrl
+  lctl     @left-ctrl
+  rctl     @right-ctrl
+  mmid     @task-view
+  (t! mac-keys)
+  r        (fork r (fork r lrld (lalt ralt)) (lctl rctl))
+  e        (fork e (fork e @edit-config (lalt ralt)) (lctl rctl))
+  _        use-defsrc
+)
+
+(deflayermap (f14-navigation)
+  b   left
+  n   down
+  p   up
+  f   rght
+  j   ret
+  d   del
+  h   bspc
+  e   @line-end
+  a   @line-start
+  k   @cut-line
+  y   @paste
+  c   @copy
+  spc @toggle-ime
+  t   @new-tab
+  i   @italic
+  tab C-tab
+  l   @location
+  1   M-1
+  2   M-2
+  3   M-3
+  4   M-4
+  5   M-5
+  6   M-6
+  7   M-7
+  8   M-8
+  9   M-9
+)
+
+;; Unassigned thumb combinations fall back to their individual key actions.
+(deftemplate right-thumb (key)
+  ;; Number row
+  ($key 1)    (unicode ？)     $thumb-timeout first-release (nicola-shift jis ctrl-shortcuts f14-navigation)
+  ($key 2)    (unicode ／)     $thumb-timeout first-release (nicola-shift jis ctrl-shortcuts f14-navigation)
+  ($key 4)    (macro rbrc)    $thumb-timeout first-release (nicola-shift jis ctrl-shortcuts f14-navigation)
+  ($key 5)    (macro bksl)    $thumb-timeout first-release (nicola-shift jis ctrl-shortcuts f14-navigation)
+  ($key 6)    (unicode ［)     $thumb-timeout first-release (nicola-shift jis ctrl-shortcuts f14-navigation)
+  ($key 7)    (unicode ］)     $thumb-timeout first-release (nicola-shift jis ctrl-shortcuts f14-navigation)
+  ($key 8)    (macro S-8)     $thumb-timeout first-release (nicola-shift jis ctrl-shortcuts f14-navigation)
+  ($key 9)    (macro S-9)     $thumb-timeout first-release (nicola-shift jis ctrl-shortcuts f14-navigation)
+  ;; Q row
+  ($key w)    (macro g a)     $thumb-timeout first-release (nicola-shift jis ctrl-shortcuts f14-navigation)
+  ($key e)    (macro d a)     $thumb-timeout first-release (nicola-shift jis ctrl-shortcuts f14-navigation)
+  ($key r)    (macro g o)     $thumb-timeout first-release (nicola-shift jis ctrl-shortcuts f14-navigation)
+  ($key t)    (macro z a)     $thumb-timeout first-release (nicola-shift jis ctrl-shortcuts f14-navigation)
+  ($key y)    (macro y o)     $thumb-timeout first-release (nicola-shift jis ctrl-shortcuts f14-navigation)
+  ($key u)    (macro n i)     $thumb-timeout first-release (nicola-shift jis ctrl-shortcuts f14-navigation)
+  ($key i)    (macro r u)     $thumb-timeout first-release (nicola-shift jis ctrl-shortcuts f14-navigation)
+  ($key o)    (macro m a)     $thumb-timeout first-release (nicola-shift jis ctrl-shortcuts f14-navigation)
+  ($key p)    (macro x e)     $thumb-timeout first-release (nicola-shift jis ctrl-shortcuts f14-navigation)
+  ($key rbrc) (unicode ゜)     $thumb-timeout first-release (nicola-shift jis ctrl-shortcuts f14-navigation)
+  ;; Home row
+  ($key a)    (macro v u)     $thumb-timeout first-release (nicola-shift jis ctrl-shortcuts f14-navigation)
+  ($key s)    (macro j i)     $thumb-timeout first-release (nicola-shift jis ctrl-shortcuts f14-navigation)
+  ($key d)    (macro d e)     $thumb-timeout first-release (nicola-shift jis ctrl-shortcuts f14-navigation)
+  ($key f)    (macro g e)     $thumb-timeout first-release (nicola-shift jis ctrl-shortcuts f14-navigation)
+  ($key g)    (macro z e)     $thumb-timeout first-release (nicola-shift jis ctrl-shortcuts f14-navigation)
+  ($key h)    (macro m i)     $thumb-timeout first-release (nicola-shift jis ctrl-shortcuts f14-navigation)
+  ($key j)    (macro o)       $thumb-timeout first-release (nicola-shift jis ctrl-shortcuts f14-navigation)
+  ($key k)    (macro n o)     $thumb-timeout first-release (nicola-shift jis ctrl-shortcuts f14-navigation)
+  ($key l)    (macro x y o)   $thumb-timeout first-release (nicola-shift jis ctrl-shortcuts f14-navigation)
+  ($key scln) (macro x t u)   $thumb-timeout first-release (nicola-shift jis ctrl-shortcuts f14-navigation)
+  ($key apo)  bspc            $thumb-timeout first-release (nicola-shift jis ctrl-shortcuts f14-navigation)
+  ($key bksl) esc             $thumb-timeout first-release (nicola-shift jis ctrl-shortcuts f14-navigation)
+  ;; Bottom row
+  ($key x)    (macro b i)     $thumb-timeout first-release (nicola-shift jis ctrl-shortcuts f14-navigation)
+  ($key c)    (macro z u)     $thumb-timeout first-release (nicola-shift jis ctrl-shortcuts f14-navigation)
+  ($key v)    (macro b u)     $thumb-timeout first-release (nicola-shift jis ctrl-shortcuts f14-navigation)
+  ($key b)    (macro b e)     $thumb-timeout first-release (nicola-shift jis ctrl-shortcuts f14-navigation)
+  ($key n)    (macro n u)     $thumb-timeout first-release (nicola-shift jis ctrl-shortcuts f14-navigation)
+  ($key m)    (macro y u)     $thumb-timeout first-release (nicola-shift jis ctrl-shortcuts f14-navigation)
+  ($key ,)    (macro m u)     $thumb-timeout first-release (nicola-shift jis ctrl-shortcuts f14-navigation)
+  ($key .)    (macro w a)     $thumb-timeout first-release (nicola-shift jis ctrl-shortcuts f14-navigation)
+  ($key /)    (macro x o)     $thumb-timeout first-release (nicola-shift jis ctrl-shortcuts f14-navigation)
+)
+
+(platform (macos)
+  (deftemplate apple-thumb () (t! right-thumb kana))
+)
+(platform (win winiov2 wintercept linux)
+  (deftemplate apple-thumb ())
+)
+
+(defchordsv2
+  (t! right-thumb henkan)
+  (t! apple-thumb)
+  ;; Number row
+  (spc    1)    (unicode ？)     $thumb-timeout first-release (nicola-shift jis ctrl-shortcuts f14-navigation)
+  (spc    2)    (unicode ／)     $thumb-timeout first-release (nicola-shift jis ctrl-shortcuts f14-navigation)
+  (spc    4)    (macro rbrc)    $thumb-timeout first-release (nicola-shift jis ctrl-shortcuts f14-navigation)
+  (spc    5)    (macro bksl)    $thumb-timeout first-release (nicola-shift jis ctrl-shortcuts f14-navigation)
+  (spc    6)    (unicode ［)     $thumb-timeout first-release (nicola-shift jis ctrl-shortcuts f14-navigation)
+  (spc    7)    (unicode ］)     $thumb-timeout first-release (nicola-shift jis ctrl-shortcuts f14-navigation)
+  (spc    8)    (macro S-8)     $thumb-timeout first-release (nicola-shift jis ctrl-shortcuts f14-navigation)
+  (spc    9)    (macro S-9)     $thumb-timeout first-release (nicola-shift jis ctrl-shortcuts f14-navigation)
+  ;; Q row
+  (spc    q)    (macro x a)     $thumb-timeout first-release (nicola-shift jis ctrl-shortcuts f14-navigation)
+  (spc    w)    (macro e)       $thumb-timeout first-release (nicola-shift jis ctrl-shortcuts f14-navigation)
+  (spc    e)    (macro r i)     $thumb-timeout first-release (nicola-shift jis ctrl-shortcuts f14-navigation)
+  (spc    r)    (macro x y a)   $thumb-timeout first-release (nicola-shift jis ctrl-shortcuts f14-navigation)
+  (spc    t)    (macro r e)     $thumb-timeout first-release (nicola-shift jis ctrl-shortcuts f14-navigation)
+  (spc    y)    (macro p a)     $thumb-timeout first-release (nicola-shift jis ctrl-shortcuts f14-navigation)
+  (spc    u)    (macro d i)     $thumb-timeout first-release (nicola-shift jis ctrl-shortcuts f14-navigation)
+  (spc    i)    (macro g u)     $thumb-timeout first-release (nicola-shift jis ctrl-shortcuts f14-navigation)
+  (spc    o)    (macro d u)     $thumb-timeout first-release (nicola-shift jis ctrl-shortcuts f14-navigation)
+  (spc    p)    (macro p i)     $thumb-timeout first-release (nicola-shift jis ctrl-shortcuts f14-navigation)
+  ;; Home row
+  (spc    a)    (macro w o)     $thumb-timeout first-release (nicola-shift jis ctrl-shortcuts f14-navigation)
+  (spc    s)    (macro a)       $thumb-timeout first-release (nicola-shift jis ctrl-shortcuts f14-navigation)
+  (spc    d)    (macro n a)     $thumb-timeout first-release (nicola-shift jis ctrl-shortcuts f14-navigation)
+  (spc    f)    (macro x y u)   $thumb-timeout first-release (nicola-shift jis ctrl-shortcuts f14-navigation)
+  (spc    g)    (macro m o)     $thumb-timeout first-release (nicola-shift jis ctrl-shortcuts f14-navigation)
+  (spc    h)    (macro b a)     $thumb-timeout first-release (nicola-shift jis ctrl-shortcuts f14-navigation)
+  (spc    j)    (macro d o)     $thumb-timeout first-release (nicola-shift jis ctrl-shortcuts f14-navigation)
+  (spc    k)    (macro g i)     $thumb-timeout first-release (nicola-shift jis ctrl-shortcuts f14-navigation)
+  (spc    l)    (macro p o)     $thumb-timeout first-release (nicola-shift jis ctrl-shortcuts f14-navigation)
+  (spc    apo)  bspc            $thumb-timeout first-release (nicola-shift jis ctrl-shortcuts f14-navigation)
+  (spc    bksl) esc             $thumb-timeout first-release (nicola-shift jis ctrl-shortcuts f14-navigation)
+  ;; Bottom row
+  (spc    z)    (macro x u)     $thumb-timeout first-release (nicola-shift jis ctrl-shortcuts f14-navigation)
+  (spc    x)    (macro -)       $thumb-timeout first-release (nicola-shift jis ctrl-shortcuts f14-navigation)
+  (spc    c)    (macro r o)     $thumb-timeout first-release (nicola-shift jis ctrl-shortcuts f14-navigation)
+  (spc    v)    (macro y a)     $thumb-timeout first-release (nicola-shift jis ctrl-shortcuts f14-navigation)
+  (spc    b)    (macro x i)     $thumb-timeout first-release (nicola-shift jis ctrl-shortcuts f14-navigation)
+  (spc    n)    (macro p u)     $thumb-timeout first-release (nicola-shift jis ctrl-shortcuts f14-navigation)
+  (spc    m)    (macro z o)     $thumb-timeout first-release (nicola-shift jis ctrl-shortcuts f14-navigation)
+  (spc    ,)    (macro p e)     $thumb-timeout first-release (nicola-shift jis ctrl-shortcuts f14-navigation)
+  (spc    .)    (macro b o)     $thumb-timeout first-release (nicola-shift jis ctrl-shortcuts f14-navigation)
+)
